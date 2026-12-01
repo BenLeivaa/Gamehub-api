@@ -16,6 +16,8 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.util.Locale;
+
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -27,13 +29,14 @@ public class AuthService {
 
     /** Registro público: siempre crea un CLIENTE. */
     public UsuarioResponse register(RegisterRequest request) {
-        if (usuarioRepository.existsByEmail(request.email())) {
-            throw new BusinessException("Ya existe una cuenta con el email '" + request.email() + "'");
+        String email = normalizarEmail(request.email());
+        if (usuarioRepository.existsByEmailIgnoreCase(email)) {
+            throw new BusinessException("Ya existe una cuenta con el email '" + email + "'");
         }
 
         Usuario usuario = Usuario.builder()
                 .nombre(request.nombre())
-                .email(request.email())
+                .email(email)
                 .passwordHash(passwordEncoder.encode(request.password()))
                 .telefono(request.telefono())
                 .rol(Rol.CLIENTE)
@@ -52,7 +55,7 @@ public class AuthService {
     }
 
     public LoginResponse login(LoginRequest request) {
-        Usuario usuario = usuarioRepository.findByEmail(request.email())
+        Usuario usuario = usuarioRepository.findByEmailIgnoreCase(normalizarEmail(request.email()))
                 .orElseThrow(() -> new BadCredentialsException("Credenciales inválidas"));
 
         if (!passwordEncoder.matches(request.password(), usuario.getPasswordHash())) {
@@ -67,5 +70,9 @@ public class AuthService {
 
         return new LoginResponse(token, "Bearer", usuario.getId(), usuario.getNombre(),
                 usuario.getEmail(), usuario.getRol());
+    }
+
+    private String normalizarEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
     }
 }
